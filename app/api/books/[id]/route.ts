@@ -1,14 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBooks, saveBooks, STATUSES, type BookStatus } from "@/lib/books";
+import {
+  getBookById,
+  updateBookStatus,
+  deleteBook,
+  STATUSES,
+  type BookStatus,
+} from "@/lib/books";
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
+  const bookId = Number(id);
 
-  const books = getBooks();
-  const book = books.find((book) => book.id === id);
+  if (!Number.isInteger(bookId) || bookId < 1) {
+    return NextResponse.json({ error: "Invalid book ID" }, { status: 400 });
+  }
+
+  const book = await getBookById(bookId);
 
   if (!book) {
     return NextResponse.json({ error: "Book not found" }, { status: 404 });
@@ -22,15 +32,10 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   const { id } = await context.params;
-  if (!Number.isInteger(Number(id)) || Number(id) < 1) {
+  const bookId = Number(id);
+
+  if (!Number.isInteger(bookId) || bookId < 1) {
     return NextResponse.json({ error: "Invalid book ID" }, { status: 400 });
-  }
-
-  const books = getBooks();
-  const book = books.find((book) => book.id === id);
-
-  if (!book) {
-    return NextResponse.json({ error: "Book not found" }, { status: 404 });
   }
 
   let body: unknown;
@@ -51,18 +56,52 @@ export async function PATCH(
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
 
-  const updatedBooks = books.map((book) =>
-    book.id === id
-      ? {
-          ...book,
-          status: body.status as BookStatus,
-        }
-      : book,
-  );
+  try {
+    const updatedBook = await updateBookStatus(
+      bookId,
+      body.status as BookStatus,
+    );
 
-  saveBooks(updatedBooks);
+    if (!updatedBook) {
+      return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
 
-  const updatedBook = updatedBooks.find((book) => book.id === id);
+    return NextResponse.json(updatedBook);
+  } catch (error) {
+    console.error("Failed to update book:", error);
 
-  return NextResponse.json(updatedBook);
+    return NextResponse.json(
+      { error: "Failed to update book" },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { id } = await context.params;
+  const bookId = Number(id);
+
+  if (!Number.isInteger(bookId) || bookId < 1) {
+    return NextResponse.json({ error: "Invalid book ID" }, { status: 400 });
+  }
+
+  try {
+    const deletedBook = await deleteBook(bookId);
+
+    if (!deletedBook) {
+      return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
+
+    return NextResponse.json(deletedBook);
+  } catch (error) {
+    console.error("Failed to delete book:", error);
+
+    return NextResponse.json(
+      { error: "Failed to delete book" },
+      { status: 500 },
+    );
+  }
 }

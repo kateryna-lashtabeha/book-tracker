@@ -1,5 +1,10 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getBooks, saveBooks, STATUSES, type BookStatus } from "@/lib/books";
+import { type NextRequest, NextResponse } from "next/server";
+import {
+  getBooksPage,
+  createBook,
+  STATUSES,
+  type BookStatus,
+} from "@/lib/books";
 
 export async function GET(request: NextRequest) {
   const status = request.nextUrl.searchParams.get("status");
@@ -10,11 +15,10 @@ export async function GET(request: NextRequest) {
   const page = pageParam === null ? 1 : Number(pageParam);
   const limit = limitParam === null ? 10 : Number(limitParam);
 
-  // if status is invalid
   if (status && !STATUSES.includes(status as BookStatus)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
-  // if pagination parameters are invalid
+
   if (
     !Number.isInteger(page) ||
     page < 1 ||
@@ -26,38 +30,30 @@ export async function GET(request: NextRequest) {
       { status: 400 },
     );
   }
+  const { books, total } = await getBooksPage(
+    {
+      ...(status ? { status: status as BookStatus } : {}),
+      ...(q?.trim() ? { q: q.trim() } : {}),
+    },
+    page,
+    limit,
+  );
 
-  let filteredBooks = getBooks();
-
-  // filtering by status
-  if (status) {
-    filteredBooks = filteredBooks.filter((book) => book.status === status);
-  }
-
-  //filtering by query
-  const query = q?.trim().toLowerCase();
-  if (query) {
-    filteredBooks = filteredBooks.filter(
-      (book) =>
-        book.title.toLowerCase().includes(query) ||
-        book.author.toLowerCase().includes(query),
-    );
-  }
-
-  // pagination
-  const totalCount = filteredBooks.length;
-  const startIndex = (page - 1) * limit;
-  const paginatedBooks = filteredBooks.slice(startIndex, startIndex + limit);
-
-  return NextResponse.json(paginatedBooks, {
+  return NextResponse.json(books, {
     headers: {
-      "X-Total-Count": String(totalCount),
+      "X-Total-Count": String(total),
     },
   });
 }
 
 export async function POST(request: NextRequest) {
-  const body: unknown = await request.json();
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
   if (
     typeof body !== "object" ||
@@ -79,19 +75,21 @@ export async function POST(request: NextRequest) {
   ) {
     return NextResponse.json({ error: "Invalid book data" }, { status: 400 });
   }
-  const books = getBooks();
 
-  const newBook = {
-    id: (books.length > 0
-      ? Math.max(...books.map((book) => Number(book.id))) + 1
-      : 1
-    ).toString(),
-    title: body.title.trim(),
-    author: body.author.trim(),
-    status: body.status as BookStatus,
-  };
-  const updatedBooks = [...books, newBook];
-  saveBooks(updatedBooks);
+  try {
+    const newBook = await createBook({
+      title: body.title.trim(),
+      author: body.author.trim(),
+      status: body.status as BookStatus,
+    });
 
-  return NextResponse.json(newBook, { status: 201 });
+    return NextResponse.json(newBook, { status: 201 });
+  } catch (error) {
+    console.error("Failed to create book:", error);
+
+    return NextResponse.json(
+      { error: "Failed to create book" },
+      { status: 500 },
+    );
+  }
 }

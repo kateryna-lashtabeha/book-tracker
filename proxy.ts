@@ -1,16 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { auth } from "@/auth";
 
-export function proxy(request: NextRequest) {
-  const pathname = request.nextUrl.pathname;
+export default auth((req) => {
+  console.log("[proxy]", req.method, req.nextUrl.pathname);
 
-  console.log(`[proxy] ${request.method} ${pathname}`);
+  if (!req.auth) {
+    return NextResponse.redirect(new URL("/", req.nextUrl));
+  }
 
   const response = NextResponse.next();
 
-  response.headers.set("x-book-tracker", "active");
+  response.headers.set("x-book-tracker", "hello-from-proxy");
 
   return response;
-}
+});
 
 export const config = {
   matcher: ["/library", "/stats"],

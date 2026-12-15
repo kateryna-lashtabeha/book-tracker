@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Nunito, Montserrat_Alternates } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import SignOutButton from "./ui/sign-out";
 
 const nunito = Nunito({
   subsets: ["latin", "cyrillic"],
@@ -15,7 +16,7 @@ const montserratAlternates = Montserrat_Alternates({
 });
 
 export const metadata: Metadata = {
-  title: "My Book Tracker",
+  title: "Book Tracker",
   description: "Track your reading progress",
 };
 
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Link href="/library">Library</Link>
           {" | "}
           <Link href="/stats">Stats</Link>
+          <SignOutButton />
         </nav>
         {children}
       </body>

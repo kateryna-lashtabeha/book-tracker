@@ -57,7 +57,7 @@ export default function LibraryClient({
     void loadBooks(nextStatus);
   }
 
-  async function markAsRead(id: string) {
+  async function markAsRead(id: number) {
     setError("");
     try {
       const res = await fetch("/api/books/" + id, {
@@ -103,7 +103,7 @@ export default function LibraryClient({
       <ul>
         {books.map((book) => (
           <li key={book.id}>
-            {book.title} — {book.author} ({STATUS_LABELS[book.status]}){" "}
+            {book.title} - {book.author} ({STATUS_LABELS[book.status]}){" "}
             {book.status !== "read" ? (
               <button onClick={() => void markAsRead(book.id)}>
                 Mark as read

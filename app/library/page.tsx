@@ -1,10 +1,15 @@
+import { Suspense } from "react";
 import { getBooks } from "@/lib/books";
 import LibraryClient from "./library-client";
 import { addBook } from "./actions";
 
-export default function LibraryPage() {
-  const books = getBooks();
+async function LibraryContent() {
+  const books = await getBooks();
 
+  return <LibraryClient initialBooks={books} />;
+}
+
+export default function LibraryPage() {
   return (
     <main
       style={{
@@ -15,7 +20,9 @@ export default function LibraryPage() {
     >
       <h1>My Library</h1>
 
-      <LibraryClient initialBooks={books} />
+      <Suspense fallback={<p>Loading books...</p>}>
+        <LibraryContent />
+      </Suspense>
 
       <h2>Add a book</h2>
       <form action={addBook}>

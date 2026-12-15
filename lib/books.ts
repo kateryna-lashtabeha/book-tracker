@@ -1,58 +1,127 @@
-import fs from "node:fs";
-import path from "node:path";
+import { prisma } from "./prisma";
+import type { Prisma } from "../generated/prisma/client";
 
-export const STATUSES = ["want-to-read", "reading", "read"] as const;
-
-export type BookStatus = (typeof STATUSES)[number];
+export type BookStatus = "want-to-read" | "reading" | "read";
 
 export type Book = {
-  id: string;
+  id: number;
   title: string;
   author: string;
   status: BookStatus;
-  createdAt?: string;
 };
 
-export type BookStats = {
-  total: number;
-  wantToRead: number;
-  reading: number;
-  read: number;
+export const STATUSES: BookStatus[] = ["want-to-read", "reading", "read"];
+
+export type BookFilter = {
+  status?: BookStatus;
+  q?: string;
 };
 
-export function getBooks(): Book[] {
-  const filePath = path.join(process.cwd(), "data", "books.json");
+type BookRow = {
+  id: number;
+  title: string;
+  author: string;
+  status: string;
+};
 
-  const fileContents = fs.readFileSync(filePath, "utf8");
-
-  return JSON.parse(fileContents) as Book[];
+function toBook(row: BookRow): Book {
+  return { ...row, status: row.status as BookStatus };
 }
 
-export function saveBooks(books: Book[]): void {
-  const filePath = path.join(process.cwd(), "data", "books.json");
-
-  fs.writeFileSync(filePath, JSON.stringify(books, null, 2), "utf8");
+function toWhere(filter: BookFilter): Prisma.BookWhereInput {
+  return {
+    ...(filter.status ? { status: filter.status } : {}),
+    ...(filter.q
+      ? {
+          OR: [
+            { title: { contains: filter.q, mode: "insensitive" } },
+            { author: { contains: filter.q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
 }
 
-export function getStats(books: Book[]): BookStats {
-  const stats = books.reduce<BookStats>(
-    (result, book) => {
-      if (book.status === "want-to-read") {
-        result.wantToRead++;
-      } else if (book.status === "read") {
-        result.read++;
-      } else if (book.status === "reading") {
-        result.reading++;
-      }
-      result.total++;
-      return result;
-    },
-    {
-      total: 0,
-      wantToRead: 0,
-      reading: 0,
-      read: 0,
-    },
-  );
-  return stats;
+export async function getBooks(filter: BookFilter = {}): Promise<Book[]> {
+  const rows = await prisma.book.findMany({
+    where: toWhere(filter),
+    orderBy: { id: "asc" },
+  });
+
+  return rows.map(toBook);
+}
+
+export async function getBooksPage(
+  filter: BookFilter,
+  page: number,
+  limit: number,
+): Promise<{ books: Book[]; total: number }> {
+  const where = toWhere(filter);
+
+  const [rows, total] = await Promise.all([
+    prisma.book.findMany({
+      where,
+      orderBy: { id: "asc" },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.book.count({ where }),
+  ]);
+
+  return {
+    books: rows.map(toBook),
+    total,
+  };
+}
+
+export async function getBookById(id: number): Promise<Book | null> {
+  const row = await prisma.book.findUnique({ where: { id } });
+
+  return row ? toBook(row) : null;
+}
+
+export async function createBook(input: {
+  title: string;
+  author: string;
+  status: BookStatus;
+}): Promise<Book> {
+  const row = await prisma.book.create({ data: input });
+
+  return toBook(row);
+}
+
+export async function updateBookStatus(
+  id: number,
+  status: BookStatus,
+): Promise<Book | null> {
+  const existing = await prisma.book.findUnique({ where: { id } });
+
+  if (!existing) return null;
+
+  const row = await prisma.book.update({
+    where: { id },
+    data: { status },
+  });
+
+  return toBook(row);
+}
+
+export function getStats(books: Book[]) {
+  return {
+    total: books.length,
+    wantToRead: books.filter((book) => book.status === "want-to-read").length,
+    reading: books.filter((book) => book.status === "reading").length,
+    read: books.filter((book) => book.status === "read").length,
+  };
+}
+export async function deleteBook(id: number): Promise<Book | null> {
+  const existing = await prisma.book.findUnique({ where: { id } });
+
+  if (!existing) return null;
+
+  const deletedBook = await prisma.book.delete({
+    where: { id },
+  });
+
+  return toBook(deletedBook);
 }
