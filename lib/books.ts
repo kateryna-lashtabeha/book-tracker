@@ -22,14 +22,21 @@ type BookRow = {
   title: string;
   author: string;
   status: string;
+  userId: string | null;
 };
 
 function toBook(row: BookRow): Book {
-  return { ...row, status: row.status as BookStatus };
+  return {
+    id: row.id,
+    title: row.title,
+    author: row.author,
+    status: row.status as BookStatus,
+  };
 }
 
-function toWhere(filter: BookFilter): Prisma.BookWhereInput {
+function toWhere(userId: string, filter: BookFilter): Prisma.BookWhereInput {
   return {
+    userId,
     ...(filter.status ? { status: filter.status } : {}),
     ...(filter.q
       ? {
@@ -42,9 +49,12 @@ function toWhere(filter: BookFilter): Prisma.BookWhereInput {
   };
 }
 
-export async function getBooks(filter: BookFilter = {}): Promise<Book[]> {
+export async function getBooks(
+  userId: string,
+  filter: BookFilter = {},
+): Promise<Book[]> {
   const rows = await prisma.book.findMany({
-    where: toWhere(filter),
+    where: toWhere(userId, filter),
     orderBy: { id: "asc" },
   });
 
@@ -52,11 +62,12 @@ export async function getBooks(filter: BookFilter = {}): Promise<Book[]> {
 }
 
 export async function getBooksPage(
+  userId: string,
   filter: BookFilter,
   page: number,
   limit: number,
 ): Promise<{ books: Book[]; total: number }> {
-  const where = toWhere(filter);
+  const where = toWhere(userId, filter);
 
   const [rows, total] = await Promise.all([
     prisma.book.findMany({
@@ -74,36 +85,48 @@ export async function getBooksPage(
   };
 }
 
-export async function getBookById(id: number): Promise<Book | null> {
-  const row = await prisma.book.findUnique({ where: { id } });
+export async function getBookById(
+  userId: string,
+  id: number,
+): Promise<Book | null> {
+  const row = await prisma.book.findFirst({
+    where: { id, userId },
+  });
 
   return row ? toBook(row) : null;
 }
 
-export async function createBook(input: {
-  title: string;
-  author: string;
-  status: BookStatus;
-}): Promise<Book> {
-  const row = await prisma.book.create({ data: input });
+export async function createBook(
+  userId: string,
+  input: {
+    title: string;
+    author: string;
+    status: BookStatus;
+  },
+): Promise<Book> {
+  const row = await prisma.book.create({
+    data: {
+      ...input,
+      userId,
+    },
+  });
 
   return toBook(row);
 }
 
 export async function updateBookStatus(
+  userId: string,
   id: number,
   status: BookStatus,
 ): Promise<Book | null> {
-  const existing = await prisma.book.findUnique({ where: { id } });
-
-  if (!existing) return null;
-
-  const row = await prisma.book.update({
-    where: { id },
+  const { count } = await prisma.book.updateMany({
+    where: { id, userId },
     data: { status },
   });
 
-  return toBook(row);
+  if (count === 0) return null;
+
+  return getBookById(userId, id);
 }
 
 export function getStats(books: Book[]) {
@@ -114,14 +137,22 @@ export function getStats(books: Book[]) {
     read: books.filter((book) => book.status === "read").length,
   };
 }
-export async function deleteBook(id: number): Promise<Book | null> {
-  const existing = await prisma.book.findUnique({ where: { id } });
+
+export async function deleteBook(
+  userId: string,
+  id: number,
+): Promise<Book | null> {
+  const existing = await prisma.book.findFirst({
+    where: { id, userId },
+  });
 
   if (!existing) return null;
 
-  const deletedBook = await prisma.book.delete({
-    where: { id },
+  const result = await prisma.book.deleteMany({
+    where: { id, userId },
   });
 
-  return toBook(deletedBook);
+  if (result.count === 0) return null;
+
+  return toBook(existing);
 }

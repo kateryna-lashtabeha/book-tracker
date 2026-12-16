@@ -13,6 +13,8 @@ model Book {
   title  String
   author String
   status String
+  userId String? @map("user_id")
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("books")
 }
@@ -24,6 +26,7 @@ model User {
   image         String?
   accounts      Account[]
   sessions      Session[]
+  books Book[]
 }
 
 model Account {

@@ -6,11 +6,17 @@ import {
   STATUSES,
   type BookStatus,
 } from "@/lib/books";
+import { requireUserId } from "@/lib/require-user";
 
 export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const userId = await requireUserId();
+
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await context.params;
   const bookId = Number(id);
 
@@ -18,7 +24,7 @@ export async function GET(
     return NextResponse.json({ error: "Invalid book ID" }, { status: 400 });
   }
 
-  const book = await getBookById(bookId);
+  const book = await getBookById(userId, bookId);
 
   if (!book) {
     return NextResponse.json({ error: "Book not found" }, { status: 404 });
@@ -31,6 +37,11 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const userId = await requireUserId();
+
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await context.params;
   const bookId = Number(id);
 
@@ -58,6 +69,7 @@ export async function PATCH(
 
   try {
     const updatedBook = await updateBookStatus(
+      userId,
       bookId,
       body.status as BookStatus,
     );
@@ -81,6 +93,11 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
+  const userId = await requireUserId();
+
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const { id } = await context.params;
   const bookId = Number(id);
 
@@ -89,7 +106,7 @@ export async function DELETE(
   }
 
   try {
-    const deletedBook = await deleteBook(bookId);
+    const deletedBook = await deleteBook(userId, bookId);
 
     if (!deletedBook) {
       return NextResponse.json({ error: "Book not found" }, { status: 404 });

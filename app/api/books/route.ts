@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { requireUserId } from "@/lib/require-user";
 import {
   getBooksPage,
   createBook,
@@ -7,6 +8,10 @@ import {
 } from "@/lib/books";
 
 export async function GET(request: NextRequest) {
+  const userId = await requireUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const status = request.nextUrl.searchParams.get("status");
   const q = request.nextUrl.searchParams.get("q");
   const pageParam = request.nextUrl.searchParams.get("page");
@@ -31,6 +36,7 @@ export async function GET(request: NextRequest) {
     );
   }
   const { books, total } = await getBooksPage(
+    userId,
     {
       ...(status ? { status: status as BookStatus } : {}),
       ...(q?.trim() ? { q: q.trim() } : {}),
@@ -48,6 +54,11 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   let body: unknown;
+
+  const userId = await requireUserId();
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
   try {
     body = await request.json();
@@ -77,7 +88,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const newBook = await createBook({
+    const newBook = await createBook(userId, {
       title: body.title.trim(),
       author: body.author.trim(),
       status: body.status as BookStatus,

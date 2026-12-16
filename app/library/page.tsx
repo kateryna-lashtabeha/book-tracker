@@ -2,9 +2,16 @@ import { Suspense } from "react";
 import { getBooks } from "@/lib/books";
 import LibraryClient from "./library-client";
 import { addBook } from "./actions";
+import { requireUserId } from "@/lib/require-user";
+import { redirect } from "next/navigation";
 
 async function LibraryContent() {
-  const books = await getBooks();
+  const userId = await requireUserId();
+
+  if (!userId) {
+    redirect("/");
+  }
+  const books = await getBooks(userId);
 
   return <LibraryClient initialBooks={books} />;
 }
