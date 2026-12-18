@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Book, BookStatus } from "@/lib/books";
+import BookCover from "@/app/ui/book-cover";
 
 const STATUS_LABELS: Record<BookStatus, string> = {
   "want-to-read": "Want to read",
@@ -102,15 +103,20 @@ export default function LibraryClient({
       </p>
       <ul>
         {books.map((book) => (
-          <li key={book.id}>
+        <li key={book.id} className="flex items-start gap-4">
+          <BookCover coverId={book.coverId} title={book.title} />
+
+          <div>
             {book.title} - {book.author} ({STATUS_LABELS[book.status]}){" "}
+
             {book.status !== "read" ? (
               <button onClick={() => void markAsRead(book.id)}>
                 Mark as read
               </button>
             ) : null}
-          </li>
-        ))}
+          </div>
+        </li>
+      ))}
       </ul>
     </div>
   );
