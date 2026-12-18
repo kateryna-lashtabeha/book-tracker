@@ -137,6 +137,26 @@ export async function updateBookStatus(
   return getBookById(userId, id);
 }
 
+export async function attachCatalogToBook(
+  userId: string,
+  bookId: number,
+  data: {
+    openLibraryKey: string;
+    isbn: string | null;
+    coverId: number | null;
+    description: string | null;
+  },
+): Promise<void> {
+  const result = await prisma.book.updateMany({
+    where: { id: bookId, userId },
+    data,
+  });
+
+  if (result.count === 0) {
+    throw new Error("Book not found");
+  }
+}
+
 export function getStats(books: Book[]) {
   return {
     total: books.length,

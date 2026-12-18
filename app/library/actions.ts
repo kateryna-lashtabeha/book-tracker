@@ -1,9 +1,12 @@
 "use server";
 
+import { Prisma } from "@/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import {
   createBook,
   createBookFromCatalog,
+  getBookById,
+  attachCatalogToBook,
   findByCatalogKey,
   STATUSES,
   type BookStatus,
@@ -81,4 +84,51 @@ export async function addBookFromCatalog(
   revalidatePath("/stats");
 
   return { alreadyInLibrary: false as const };
+}
+
+export async function attachCatalogData(
+  bookId: number,
+  openLibraryKey: string,
+) {
+  const userId = await requireUserId();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const book = await getBookById(userId, bookId);
+
+  if (!book) {
+    throw new Error("Book not found");
+  }
+
+  const snapshot = await fetchCatalogSnapshot(openLibraryKey);
+
+  if (!snapshot) {
+    throw new Error("Book not found in catalog");
+  }
+
+  try {
+    await attachCatalogToBook(userId, bookId, {
+        openLibraryKey: snapshot.key,
+        isbn: snapshot.isbn,
+        coverId: snapshot.coverId,
+        description: snapshot.description,
+    });
+    } catch (error) {
+    if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+    ) {
+        throw new Error(
+        "This catalog entry is already attached to another book",
+        );
+    }
+
+    throw error;
+    }
+
+  revalidatePath("/library");
+
+  return { attached: true as const };
 }

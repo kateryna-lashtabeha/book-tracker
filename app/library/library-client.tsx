@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { Book, BookStatus } from "@/lib/books";
+import type { CatalogCandidate } from "@/lib/open-library";
 import BookCover from "@/app/ui/book-cover";
+import CatalogSearch from "./catalog-search";
+import { attachCatalogData } from "./actions";
 
 const STATUS_LABELS: Record<BookStatus, string> = {
   "want-to-read": "Want to read",
@@ -21,6 +24,7 @@ export default function LibraryClient({
   const [status, setStatus] = useState<BookStatus | "">("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [bookToFindCover, setBookToFindCover] = useState<Book | null>(null);
 
   useEffect(() => {
     setBooks(initialBooks);
@@ -82,6 +86,24 @@ export default function LibraryClient({
     }
   }
 
+  async function handleAttachCatalog(candidate: CatalogCandidate) {
+  if (!bookToFindCover) return;
+
+  setError("");
+
+  try {
+    await attachCatalogData(bookToFindCover.id, candidate.key);
+    setBookToFindCover(null);
+    await loadBooks(status);
+  } catch (error) {
+    setError(
+      error instanceof Error
+        ? error.message
+        : "Could not attach catalog data to this book.",
+    );
+  }
+}
+
   return (
     <div>
       <div>
@@ -101,20 +123,39 @@ export default function LibraryClient({
       <p>
         {books.length} {books.length === 1 ? "book" : "books"}
       </p>
+      {bookToFindCover && (
+        <CatalogSearch
+          initialQuery={`${bookToFindCover.title} ${bookToFindCover.author ?? ""}`}
+          onPick={handleAttachCatalog}
+        />
+      )}
       <ul>
         {books.map((book) => (
         <li key={book.id} className="flex items-start gap-4">
-          <BookCover coverId={book.coverId} title={book.title} />
-
-          <div>
-            {book.title} - {book.author} ({STATUS_LABELS[book.status]}){" "}
-
-            {book.status !== "read" ? (
-              <button onClick={() => void markAsRead(book.id)}>
-                Mark as read
+            <BookCover coverId={book.coverId} title={book.title} />
+            {book.coverId === null && (
+              <button onClick={() => setBookToFindCover(book)}>
+                Find cover
               </button>
-            ) : null}
-          </div>
+            )}
+
+          <p className="font-medium">{book.title}</p>
+
+          <p className="text-sm text-neutral-600">
+            {book.author} · {STATUS_LABELS[book.status]}
+          </p>
+
+          {book.status !== "read" ? (
+            <button onClick={() => void markAsRead(book.id)}>
+              Mark as read
+            </button>
+          ) : null}
+
+          {book.description && (
+            <p className="mt-1 line-clamp-3 max-w-prose text-sm">
+              {book.description}
+            </p>
+          )}
         </li>
       ))}
       </ul>

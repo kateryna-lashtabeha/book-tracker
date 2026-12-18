@@ -3,8 +3,27 @@
 import { useEffect, useState } from "react";
 import type { CatalogCandidate } from "@/lib/open-library";
 import { addBookFromCatalog } from "./actions";
+import BookCover from "@/app/ui/book-cover";
 
-function CatalogResult({ book }: { book: CatalogCandidate }) {
+// function CatalogResult({ book }: { book: CatalogCandidate }) {
+//   return (
+//     <div className="flex items-start gap-3">
+//       <BookCover coverId={book.coverId} title={book.title} />
+
+//       <div>
+//         <p className="font-medium">{book.title}</p>
+//         <p className="text-sm text-neutral-600">
+//           {book.author ?? "Unknown author"}
+//         </p>
+//         <p className="text-sm">
+//           Year: {book.firstPublishYear ?? "Unknown"}
+//         </p>
+//       </div>
+//     </div>
+//   );
+// }
+
+function AddCatalogResult({ book }: { book: CatalogCandidate }) {
   const [title, setTitle] = useState(book.title);
   const [author, setAuthor] = useState(book.author ?? "");
   const [status, setStatus] = useState("want-to-read");
@@ -31,36 +50,38 @@ function CatalogResult({ book }: { book: CatalogCandidate }) {
   }
 
   return (
-    <>
-      <li>
-        <input
-          value={title}
-          onChange={(event) => setTitle(event.target.value)}
-          aria-label="Book title"
-        />
-        <input
-          value={author}
-          onChange={(event) => setAuthor(event.target.value)}
-          aria-label="Book author"
-        />
-      </li>
-      <select
-        value={status}
-        onChange={(event) => setStatus(event.target.value)}
-      >
-        <option value="want-to-read">Want to Read</option>
-        <option value="reading">Currently Reading</option>
-        <option value="read">Read</option>
-      </select>
-      <button onClick={handleAdd} disabled={saving}>
-        {saving ? "Adding..." : "Add to library"}
-      </button>
-      {message && <p>{message}</p>}
-    </>
+    <div className="flex items-start gap-3">
+    <BookCover coverId={book.coverId} title={book.title} />
+
+    <div>
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        aria-label="Book title"
+      />
+      <input
+        value={author}
+        onChange={(event) => setAuthor(event.target.value)}
+        aria-label="Book author"
+      />
+      <p className="text-sm">
+        Year: {book.firstPublishYear ?? "Unknown"}
+      </p>
+    </div>
+  </div>
   );
 }
-export default function CatalogSearch() {
-  const [query, setQuery] = useState("");
+
+type CatalogSearchProps = {
+  initialQuery?: string;
+  onPick?: (candidate: CatalogCandidate) => void;
+};
+
+export default function CatalogSearch({
+  initialQuery = "",
+  onPick,
+}: CatalogSearchProps) {
+  const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<CatalogCandidate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,20 +140,38 @@ export default function CatalogSearch() {
         placeholder="Search by title or author"
       />
       {loading && <p>Searching...</p>}
-      {error && (
-        <button onClick={() => setRetryCount((count) => count + 1)}>
-          Retry
-        </button>
+          {error && (
+        <div>
+            <p>{error}</p>
+            <button onClick={() => setRetryCount((count) => count + 1)}>
+            Retry
+            </button>
+        </div>
       )}
       <ul>
         {results.map((book) => (
           <li key={book.key}>
-            <ul>
-              <CatalogResult key={book.key} book={book} />
-            </ul>
-            <input defaultValue={book.title} aria-label="Book title" />
-            <input defaultValue={book.author ?? ""} aria-label="Book author" />
-            <p>Year: {book.firstPublishYear ?? "Unknown"}</p>
+            {onPick ? (
+                <div className="flex items-start gap-3">
+                    <BookCover coverId={book.coverId} title={book.title} />
+
+                    <div>
+                    <p className="font-medium">{book.title}</p>
+                    <p className="text-sm text-neutral-600">
+                        {book.author ?? "Unknown author"}
+                    </p>
+                    <p className="text-sm">
+                        Year: {book.firstPublishYear ?? "Unknown"}
+                    </p>
+
+                    <button onClick={() => onPick(book)}>
+                        Select this book
+                    </button>
+                    </div>
+                </div>
+                ) : (
+                <AddCatalogResult book={book} />
+                )}
             <p>Editions: {book.editionCount ?? "Unknown"}</p>
           </li>
         ))}
