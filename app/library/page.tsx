@@ -4,6 +4,7 @@ import LibraryClient from "./library-client";
 import { addBook } from "./actions";
 import { requireUserId } from "@/lib/require-user";
 import { redirect } from "next/navigation";
+import CatalogSearch from "./catalog-search";
 
 async function LibraryContent() {
   const userId = await requireUserId();
@@ -32,6 +33,9 @@ export default function LibraryPage() {
       </Suspense>
 
       <h2>Add a book</h2>
+
+      <CatalogSearch />
+
       <form action={addBook}>
         <input name="title" placeholder="Title" required />
         <input name="author" placeholder="Author" required />

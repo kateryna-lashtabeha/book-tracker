@@ -8,6 +8,8 @@ export type Book = {
   title: string;
   author: string;
   status: BookStatus;
+  coverId: number | null;
+  description: string | null;
 };
 
 export const STATUSES: BookStatus[] = ["want-to-read", "reading", "read"];
@@ -23,6 +25,10 @@ type BookRow = {
   author: string;
   status: string;
   userId: string | null;
+  openLibraryKey: string | null;
+  isbn: string | null;
+  coverId: number | null;
+  description: string | null;
 };
 
 function toBook(row: BookRow): Book {
@@ -31,6 +37,8 @@ function toBook(row: BookRow): Book {
     title: row.title,
     author: row.author,
     status: row.status as BookStatus,
+    coverId: row.coverId,
+    description: row.description,
   };
 }
 
@@ -155,4 +163,35 @@ export async function deleteBook(
   if (result.count === 0) return null;
 
   return toBook(existing);
+}
+
+export async function findByCatalogKey(userId: string, openLibraryKey: string) {
+  return prisma.book.findFirst({
+    where: {
+      userId,
+      openLibraryKey,
+    },
+  });
+}
+
+export async function createBookFromCatalog(
+  userId: string,
+  data: {
+    title: string;
+    author: string;
+    status: BookStatus;
+    openLibraryKey: string;
+    isbn: string | null;
+    coverId: number | null;
+    description: string | null;
+  },
+) {
+  const row = await prisma.book.create({
+    data: {
+      userId,
+      ...data,
+    },
+  });
+
+  return toBook(row);
 }

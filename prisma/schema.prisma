@@ -9,12 +9,18 @@ datasource db {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model Book {
-  id     Int    @id @default(autoincrement())
-  title  String
-  author String
-  status String
-  userId String? @map("user_id")
-  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             Int    @id @default(autoincrement())
+  title          String
+  author         String
+  status         String
+  userId         String? @map("user_id")
+  user           User?   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  openLibraryKey String? @map("open_library_key")
+  isbn           String?
+  coverId        Int?    @map("cover_id")
+  description    String?
+  
+  @@unique([userId, openLibraryKey])
 
   @@map("books")
 }
