@@ -67,6 +67,20 @@ function AddCatalogResult({ book }: { book: CatalogCandidate }) {
       <p className="text-sm">
         Year: {book.firstPublishYear ?? "Unknown"}
       </p>
+      <select
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+        >
+        <option value="want-to-read">Want to read</option>
+        <option value="reading">Reading</option>
+        <option value="read">Read</option>
+      </select>
+
+      <button onClick={handleAdd} disabled={saving}>
+        {saving ? "Adding..." : "Add to library"}
+      </button>
+
+      {message && <p>{message}</p>}
     </div>
   </div>
   );
